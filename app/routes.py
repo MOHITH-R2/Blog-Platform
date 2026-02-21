@@ -87,6 +87,14 @@ def _clear_login_failures() -> None:
     session.pop("auth_lock_until", None)
 
 
+def _rollback_quietly() -> None:
+    try:
+        db = get_db()
+        db.rollback()
+    except Exception:
+        pass
+
+
 def _fetch_post(post_id: str) -> dict | None:
     try:
         uuid_value = str(UUID(post_id))
@@ -109,23 +117,7 @@ def _fetch_post(post_id: str) -> dict | None:
 
 @bp.route("/")
 def home():
-    latest_posts: list[dict] = []
-    try:
-        db = get_db()
-        with db.cursor() as cur:
-            cur.execute(
-                """
-                SELECT p.id, p.title, p.content AS body, p.user_id, p.created_at, u.name AS author
-                FROM posts p
-                LEFT JOIN users u ON u.id = p.user_id
-                ORDER BY p.created_at DESC
-                LIMIT 6
-                """
-            )
-            latest_posts = cur.fetchall()
-    except Exception:
-        latest_posts = []
-    return render_template("home.html", latest_posts=latest_posts)
+    return render_template("home.html")
 
 
 @bp.route("/blogs")
@@ -147,8 +139,7 @@ def index():
                 LEFT JOIN users u ON u.id = p.user_id
                 ORDER BY p.created_at DESC
                 LIMIT %s OFFSET %s
-                """
-                ,
+                """,
                 (POSTS_PER_PAGE, offset),
             )
             posts = cur.fetchall()
@@ -191,6 +182,11 @@ def robots():
         ]
     )
     return Response(body, mimetype="text/plain")
+
+
+@bp.route("/favicon.ico")
+def favicon():
+    return redirect(url_for("static", filename="favicon.svg"))
 
 
 @bp.route("/sitemap.xml")
@@ -264,6 +260,7 @@ def create_post():
             flash("Post published.")
             return redirect(url_for("blog.index"))
         except Exception:
+            _rollback_quietly()
             flash("Could not publish post.")
 
     return render_template(
@@ -322,6 +319,7 @@ def edit_post(post_id: str):
             flash("Post updated.")
             return redirect(url_for("blog.post_detail", post_id=post_id))
         except Exception:
+            _rollback_quietly()
             flash("Could not update post.")
 
     return render_template(
@@ -351,6 +349,7 @@ def delete_post(post_id: str):
         db.commit()
         flash("Post deleted.")
     except Exception:
+        _rollback_quietly()
         flash("Could not delete post.")
     return redirect(url_for("blog.index"))
 
@@ -397,6 +396,7 @@ def register():
             user = cur.fetchone()
         db.commit()
     except Exception:
+        _rollback_quietly()
         flash("Could not create account right now. Please try again.")
         return _auth_redirect("register")
 

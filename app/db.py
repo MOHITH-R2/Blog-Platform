@@ -14,7 +14,7 @@ def _db_url() -> str:
 
 def get_db() -> psycopg.Connection:
     if "db" not in g:
-        g.db = psycopg.connect(_db_url(), row_factory=dict_row)
+        g.db = psycopg.connect(_db_url(), row_factory=dict_row, connect_timeout=8)
     return g.db
 
 
