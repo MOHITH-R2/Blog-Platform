@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="editor-layout">
+  <div class="panel editor-panel">
+    <div class="editor-head">
+      <h2>{{ page_title }}</h2>
+      <p class="panel-sub">Write clearly, structure with short paragraphs, then publish.</p>
+    </div>
+
+    <form method="post" class="post-form publish-form" id="publish-form">
+      <label for="title">Title</label>
+      <input
+        id="title"
+        name="title"
+        type="text"
+        maxlength="160"
+        value="{{ post.title }}"
+        placeholder="Write a clear and specific title..."
+        required
+      />
+      <div class="field-meta">
+        <span id="title-count">0 / 160</span>
+      </div>
+
+      <label for="body">Body</label>
+      <div class="editor-toolbar" role="toolbar" aria-label="Formatting">
+        <button type="button" class="tool-btn" data-tool="h2">H2</button>
+        <button type="button" class="tool-btn" data-tool="bold">Bold</button>
+        <button type="button" class="tool-btn" data-tool="italic">Italic</button>
+        <button type="button" class="tool-btn" data-tool="quote">Quote</button>
+        <button type="button" class="tool-btn" data-tool="list">List</button>
+        <button type="button" class="tool-btn" data-tool="code">Code</button>
+        <button type="button" class="tool-btn" data-tool="link">Link</button>
+      </div>
+      <textarea
+        id="body"
+        name="body"
+        rows="16"
+        placeholder="Start your story..."
+        required
+      >{{ post.body }}</textarea>
+      <div class="field-meta">
+        <span id="word-count">0 words</span>
+        <span id="read-time">0 min read</span>
+      </div>
+
+      <div class="publish-bar">
+        <a href="{{ url_for('blog.index') }}" class="button button-ghost">Cancel</a>
+        <button type="submit" class="button">{{ submit_label }}</button>
+      </div>
+    </form>
+  </div>
+
+  <aside class="panel preview-panel">
+    <p class="preview-label">Live Preview</p>
+    <h3 id="preview-title">Your title will appear here</h3>
+    <p class="meta" id="preview-meta">0 words - 0 min read</p>
+    <div class="post-body markdown-body" id="preview-body">Start writing to see a preview.</div>
+  </aside>
+</section>
+
+<script>
+  (() => {
+    const titleInput = document.getElementById("title");
+    const bodyInput = document.getElementById("body");
+    const titleCount = document.getElementById("title-count");
+    const wordCount = document.getElementById("word-count");
+    const readTime = document.getElementById("read-time");
+    const previewTitle = document.getElementById("preview-title");
+    const previewMeta = document.getElementById("preview-meta");
+    const previewBody = document.getElementById("preview-body");
+    const form = document.getElementById("publish-form");
+    const toolbarButtons = document.querySelectorAll(".tool-btn");
+    const draftKey = `draft:${window.location.pathname}`;
+
+    if (!titleInput || !bodyInput) return;
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function renderMarkdown(input) {
+      let text = escapeHtml(input || "");
+      text = text.replace(/^###\s+(.*)$/gm, "<h3>$1</h3>");
+      text = text.replace(/^##\s+(.*)$/gm, "<h2>$1</h2>");
+      text = text.replace(/^#\s+(.*)$/gm, "<h1>$1</h1>");
+      text = text.replace(/^>\s+(.*)$/gm, "<blockquote>$1</blockquote>");
+      text = text.replace(/```([\s\S]*?)```/g, "<pre><code>$1</code></pre>");
+      text = text.replace(/`([^`]+)`/g, "<code>$1</code>");
+      text = text.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+      text = text.replace(/(^|[^\*])\*([^*]+)\*/g, "$1<em>$2</em>");
+      text = text.replace(
+        /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+        '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>'
+      );
+      text = text.replace(/(?:^|\n)-\s+(.+)(?=\n|$)/g, "\n<li>$1</li>");
+      text = text.replace(/(<li>[\s\S]*?<\/li>)/g, "<ul>$1</ul>");
+      text = text.replace(/\n{2,}/g, "</p><p>");
+      text = `<p>${text}</p>`;
+      text = text.replace(/<p>\s*<\/p>/g, "");
+      return text;
+    }
+
+    function wrapSelection(before, after = "") {
+      const start = bodyInput.selectionStart;
+      const end = bodyInput.selectionEnd;
+      const selected = bodyInput.value.slice(start, end);
+      const replacement = `${before}${selected}${after}`;
+      bodyInput.setRangeText(replacement, start, end, "end");
+      bodyInput.focus();
+      update();
+    }
+
+    function insertPrefix(prefix) {
+      const start = bodyInput.selectionStart;
+      const lineStart = bodyInput.value.lastIndexOf("\n", start - 1) + 1;
+      bodyInput.setRangeText(prefix, lineStart, lineStart, "end");
+      bodyInput.focus();
+      update();
+    }
+
+    function computeWords(text) {
+      return (text.trim().match(/\S+/g) || []).length;
+    }
+
+    function saveDraft() {
+      const payload = {
+        title: titleInput.value,
+        body: bodyInput.value,
+        ts: Date.now(),
+      };
+      localStorage.setItem(draftKey, JSON.stringify(payload));
+    }
+
+    function update() {
+      const title = titleInput.value.trim();
+      const body = bodyInput.value.trim();
+      const words = computeWords(body);
+      const minutes = Math.max(1, Math.ceil(words / 220));
+
+      titleCount.textContent = `${titleInput.value.length} / 160`;
+      wordCount.textContent = `${words} words`;
+      readTime.textContent = `${words === 0 ? 0 : minutes} min read`;
+      previewMeta.textContent = `${words} words - ${words === 0 ? 0 : minutes} min read`;
+      previewTitle.textContent = title || "Your title will appear here";
+      previewBody.innerHTML = body ? renderMarkdown(body) : "Start writing to see a preview.";
+      saveDraft();
+    }
+
+    function restoreDraftIfEmpty() {
+      const raw = localStorage.getItem(draftKey);
+      if (!raw) return;
+      if (titleInput.value.trim() || bodyInput.value.trim()) return;
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed || (!parsed.title && !parsed.body)) return;
+        titleInput.value = parsed.title || "";
+        bodyInput.value = parsed.body || "";
+      } catch (e) {
+        return;
+      }
+    }
+
+    toolbarButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const tool = btn.dataset.tool;
+        if (tool === "h2") insertPrefix("## ");
+        if (tool === "bold") wrapSelection("**", "**");
+        if (tool === "italic") wrapSelection("*", "*");
+        if (tool === "quote") insertPrefix("> ");
+        if (tool === "list") insertPrefix("- ");
+        if (tool === "code") wrapSelection("```\n", "\n```");
+        if (tool === "link") wrapSelection("[link text](", ")");
+      });
+    });
+
+    if (form) {
+      form.addEventListener("submit", () => {
+        localStorage.removeItem(draftKey);
+      });
+    }
+
+    restoreDraftIfEmpty();
+    titleInput.addEventListener("input", update);
+    bodyInput.addEventListener("input", update);
+    update();
+  })();
+</script>
+{% endblock %}

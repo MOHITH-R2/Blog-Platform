@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="panel page-panel error-panel">
+  <h2>500 - Server Error</h2>
+  <p>Something went wrong on our side. Please try again in a moment.</p>
+  <a class="button" href="{{ url_for('blog.index') }}">Go Back Home</a>
+</section>
+{% endblock %}

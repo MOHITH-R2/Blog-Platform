@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <section class="tools-row tools-row-top">
+    <h2 class="stream-title">Latest Articles</h2>
+    <input id="post-search" class="search-input" type="search" placeholder="Search articles..." />
+  </section>
+  <section id="posts-grid" class="post-stream">
+    {% for post in posts %}
+    <article class="post post-stream-item" data-title="{{ (post.title or '')|lower }}">
+      <div class="post-topline">
+        <span class="pill">Article</span>
+        <span class="meta">{{ ((post.body or '').split()|length // 220) + 1 }} min read</span>
+      </div>
+      <h2><a href="{{ url_for('blog.post_detail', post_id=post.id) }}">{{ post.title }}</a></h2>
+      <p class="meta">By {{ post.author or "Unknown" }} on {{ post.created_at|pretty_datetime }}</p>
+      <p class="post-excerpt">{{ post.body[:320] }}{% if post.body|length > 320 %}...{% endif %}</p>
+      <div class="actions">
+        <a href="{{ url_for('blog.post_detail', post_id=post.id) }}">Read full article</a>
+        {% if current_user and (not post.user_id or (post.user_id|string) == (current_user.id|string)) %}
+        <a href="{{ url_for('blog.edit_post', post_id=post.id) }}">Edit</a>
+        <form method="post" action="{{ url_for('blog.delete_post', post_id=post.id) }}">
+          <button type="submit" class="button-link">Delete</button>
+        </form>
+        {% elif not current_user %}
+        <a class="js-login-required" href="{{ url_for('blog.create_post') }}">Login to write</a>
+        {% endif %}
+      </div>
+    </article>
+    {% else %}
+    <p class="empty">No posts yet. Create your first one.</p>
+    {% endfor %}
+  </section>
+  <nav class="pagination" aria-label="Posts pagination">
+    {% if has_prev %}
+    <a class="page-link" href="{{ url_for('blog.index', page=page-1) }}">Previous</a>
+    {% else %}
+    <span class="page-link page-link-disabled">Previous</span>
+    {% endif %}
+
+    <span class="page-status">Page {{ page }} of {{ total_pages }}</span>
+
+    {% if has_next %}
+    <a class="page-link" href="{{ url_for('blog.index', page=page+1) }}">Next</a>
+    {% else %}
+    <span class="page-link page-link-disabled">Next</span>
+    {% endif %}
+  </nav>
+
+  <script>
+    (() => {
+      const input = document.getElementById("post-search");
+      const posts = Array.from(document.querySelectorAll("#posts-grid .post-stream-item"));
+      if (!input || posts.length === 0) return;
+
+      input.addEventListener("input", () => {
+        const term = input.value.trim().toLowerCase();
+        posts.forEach((post) => {
+          const title = post.dataset.title || "";
+          post.style.display = !term || title.includes(term) ? "" : "none";
+        });
+      });
+    })();
+  </script>
+{% endblock %}

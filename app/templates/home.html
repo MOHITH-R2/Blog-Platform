@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="home-full">
+  <div class="home-full-inner">
+    <h2 class="home-title">Ink &amp; Signal</h2>
+    <p class="home-subtitle">A modern space for stories that matter.</p>
+    <a class="button home-read-btn" href="{{ url_for('blog.index') }}">Start Reading</a>
+  </div>
+</section>
+{% endblock %}

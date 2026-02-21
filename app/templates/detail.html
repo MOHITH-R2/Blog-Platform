@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block content %}
+<article class="post post-detail">
+  <div class="post-topline">
+    <span class="pill">Article</span>
+    <span class="meta">{{ ((post.body or '').split()|length // 220) + 1 }} min read</span>
+  </div>
+  <h2>{{ post.title }}</h2>
+  <p class="meta">By {{ post.author or "Unknown" }} on {{ post.created_at|pretty_datetime }}</p>
+  <div class="post-body markdown-body" id="article-body">{{ post.body }}</div>
+  <div class="actions">
+    <a href="{{ url_for('blog.index') }}">Back to feed</a>
+    {% if current_user and (not post.user_id or (post.user_id|string) == (current_user.id|string)) %}
+    <a href="{{ url_for('blog.edit_post', post_id=post.id) }}">Edit</a>
+    <form method="post" action="{{ url_for('blog.delete_post', post_id=post.id) }}">
+      <button type="submit" class="button-link">Delete</button>
+    </form>
+    {% elif not current_user %}
+    <a class="js-login-required" href="{{ url_for('blog.create_post') }}">Login to write</a>
+    {% endif %}
+  </div>
+</article>
+<script>
+  (() => {
+    const article = document.getElementById("article-body");
+    if (!article) return;
+    const raw = article.textContent || "";
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function renderMarkdown(input) {
+      let text = escapeHtml(input || "");
+      text = text.replace(/^###\s+(.*)$/gm, "<h3>$1</h3>");
+      text = text.replace(/^##\s+(.*)$/gm, "<h2>$1</h2>");
+      text = text.replace(/^#\s+(.*)$/gm, "<h1>$1</h1>");
+      text = text.replace(/^>\s+(.*)$/gm, "<blockquote>$1</blockquote>");
+      text = text.replace(/```([\s\S]*?)```/g, "<pre><code>$1</code></pre>");
+      text = text.replace(/`([^`]+)`/g, "<code>$1</code>");
+      text = text.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+      text = text.replace(/(^|[^\*])\*([^*]+)\*/g, "$1<em>$2</em>");
+      text = text.replace(
+        /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+        '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>'
+      );
+      text = text.replace(/(?:^|\n)-\s+(.+)(?=\n|$)/g, "\n<li>$1</li>");
+      text = text.replace(/(<li>[\s\S]*?<\/li>)/g, "<ul>$1</ul>");
+      text = text.replace(/\n{2,}/g, "</p><p>");
+      text = `<p>${text}</p>`;
+      text = text.replace(/<p>\s*<\/p>/g, "");
+      return text;
+    }
+
+    article.innerHTML = renderMarkdown(raw);
+  })();
+</script>
+{% endblock %}

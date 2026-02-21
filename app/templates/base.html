@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{ title or "Blog Platform" }}</title>
+    <meta name="description" content="Ink & Signal - a clean multi-author blog platform for writing and reading long-form posts." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Manrope:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  </head>
+  <body>
+    <div class="bg-shape bg-shape-a" aria-hidden="true"></div>
+    <div class="bg-shape bg-shape-b" aria-hidden="true"></div>
+
+    <header class="site-header container">
+      <nav class="top-row">
+        <h1 class="brand"><a href="{{ url_for('blog.home') }}">Ink & Signal</a></h1>
+        <div class="site-links">
+          <a href="{{ url_for('blog.home') }}">Home</a>
+          <a href="{{ url_for('blog.index') }}">Blogs</a>
+          <a href="{{ url_for('blog.about') }}">About Us</a>
+          <a href="{{ url_for('blog.contact') }}">Contact Us</a>
+        </div>
+        <div class="header-actions">
+          {% if current_user %}
+            <a class="button" href="{{ url_for('blog.create_post') }}">Write Post</a>
+            <form method="post" action="{{ url_for('blog.logout') }}" class="inline-form">
+              <button type="submit" class="button button-ghost">Logout</button>
+            </form>
+            <span class="user-pill">{{ current_user.email }}</span>
+          {% else %}
+            <a class="button js-login-required" href="{{ url_for('blog.create_post') }}">Write Post</a>
+            <button type="button" class="button button-ghost" id="open-login">Login</button>
+          {% endif %}
+        </div>
+      </nav>
+      {% if request.endpoint == "blog.home" %}
+      <section class="hero">
+        <p class="eyebrow">modern publishing platform</p>
+        <h2>Professional blogging for clean writing and focused reading.</h2>
+        <p class="hero-copy">
+          Publish polished long-form posts, manage your own articles, and give readers a modern reading experience.
+        </p>
+        <div class="hero-actions">
+          <a class="button" href="{{ url_for('blog.index') }}">Explore Articles</a>
+          {% if current_user %}
+          <a class="button button-ghost" href="{{ url_for('blog.create_post') }}">Write New Post</a>
+          {% else %}
+          <button type="button" class="button button-ghost" id="open-login-hero">Start Writing</button>
+          {% endif %}
+        </div>
+      </section>
+      {% endif %}
+    </header>
+
+    <main class="content container content-shell">
+      {% if not db_configured %}
+      <ul class="flash-list">
+        <li>Database is not configured. Set POSTGRES_URL.</li>
+      </ul>
+      {% endif %}
+      {% with messages = get_flashed_messages() %}
+      {% if messages %}
+      <ul class="flash-list flash-auto" id="flash-message">
+        {% for msg in messages %}
+        <li>{{ msg }}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </main>
+    <footer class="site-footer container">
+      <p>&copy; 2026 Ink & Signal. Built with Flask and PostgreSQL.</p>
+      <div class="footer-links">
+        <a href="{{ url_for('blog.about') }}">About Us</a>
+        <a href="{{ url_for('blog.contact') }}">Contact Us</a>
+        <a href="{{ url_for('blog.sitemap') }}">Sitemap</a>
+      </div>
+    </footer>
+
+    {% if not current_user %}
+    <div class="modal-backdrop" id="login-modal" aria-hidden="true">
+      <section class="modal-card">
+        <div class="modal-head">
+          <h2>Account Access</h2>
+          <button type="button" class="button-link" id="close-login">Close</button>
+        </div>
+        <p class="modal-copy">Sign in to publish posts or create a new account in seconds.</p>
+        <div class="auth-tabs" role="tablist" aria-label="Authentication mode">
+          <button type="button" class="auth-tab active" data-auth-tab="login" role="tab">Login</button>
+          <button type="button" class="auth-tab" data-auth-tab="register" role="tab">Create Account</button>
+        </div>
+
+        <form method="post" action="{{ url_for('blog.login') }}" class="post-form auth-form" data-auth-form="login">
+          <input type="hidden" name="next" value="{{ request.args.get('next', request.path) }}" />
+          <label for="login-email">Email</label>
+          <input
+            id="login-email"
+            name="email"
+            type="email"
+            autocomplete="email"
+            placeholder="you@example.com"
+            required
+          />
+
+          <label for="login-password">Password</label>
+          <div class="password-wrap">
+            <input id="login-password" name="password" type="password" autocomplete="current-password" required />
+            <button type="button" class="toggle-pass" data-target="login-password">Show</button>
+          </div>
+
+          <label class="check-row">
+            <input type="checkbox" name="remember_me" />
+            <span>Remember me for 14 days</span>
+          </label>
+          <button type="submit" class="auth-submit">Login</button>
+        </form>
+
+        <form
+          method="post"
+          action="{{ url_for('blog.register') }}"
+          class="post-form auth-form auth-hidden"
+          data-auth-form="register"
+        >
+          <input type="hidden" name="next" value="{{ request.args.get('next', request.path) }}" />
+          <label for="register-email">Email</label>
+          <input
+            id="register-email"
+            name="email"
+            type="email"
+            autocomplete="email"
+            placeholder="you@example.com"
+            required
+          />
+
+          <label for="register-password">Password</label>
+          <div class="password-wrap">
+            <input
+              id="register-password"
+              name="password"
+              type="password"
+              autocomplete="new-password"
+              minlength="8"
+              required
+            />
+            <button type="button" class="toggle-pass" data-target="register-password">Show</button>
+          </div>
+          <p class="helper-text">Use 8+ chars with uppercase, lowercase, number, and symbol.</p>
+
+          <label for="confirm-password">Confirm Password</label>
+          <div class="password-wrap">
+            <input
+              id="confirm-password"
+              name="confirm_password"
+              type="password"
+              autocomplete="new-password"
+              minlength="8"
+              required
+            />
+            <button type="button" class="toggle-pass" data-target="confirm-password">Show</button>
+          </div>
+
+          <button type="submit" class="auth-submit">Create Account</button>
+        </form>
+      </section>
+    </div>
+    <script>
+      (() => {
+        const modal = document.getElementById("login-modal");
+        const openButton = document.getElementById("open-login");
+        const openHeroButton = document.getElementById("open-login-hero");
+        const closeButton = document.getElementById("close-login");
+        const requiresLogin = document.querySelectorAll(".js-login-required");
+        const shouldOpenFromQuery = new URLSearchParams(window.location.search).get("login") === "1";
+        const authModeFromQuery = new URLSearchParams(window.location.search).get("auth") || "login";
+        const tabs = document.querySelectorAll(".auth-tab");
+        const forms = document.querySelectorAll(".auth-form");
+        const passToggles = document.querySelectorAll(".toggle-pass");
+
+        function setAuthMode(mode) {
+          tabs.forEach((tab) => tab.classList.toggle("active", tab.dataset.authTab === mode));
+          forms.forEach((form) => form.classList.toggle("auth-hidden", form.dataset.authForm !== mode));
+        }
+
+        function openModal(event) {
+          if (event) event.preventDefault();
+          modal.setAttribute("aria-hidden", "false");
+          document.body.classList.add("modal-open");
+        }
+
+        function closeModal() {
+          modal.setAttribute("aria-hidden", "true");
+          document.body.classList.remove("modal-open");
+        }
+
+        if (openButton) openButton.addEventListener("click", openModal);
+        if (openHeroButton) openHeroButton.addEventListener("click", openModal);
+        if (closeButton) closeButton.addEventListener("click", closeModal);
+        requiresLogin.forEach((el) => el.addEventListener("click", openModal));
+        tabs.forEach((tab) => {
+          tab.addEventListener("click", () => setAuthMode(tab.dataset.authTab));
+        });
+        passToggles.forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const target = document.getElementById(btn.dataset.target);
+            if (!target) return;
+            const nextType = target.type === "password" ? "text" : "password";
+            target.type = nextType;
+            btn.textContent = nextType === "password" ? "Show" : "Hide";
+          });
+        });
+        const registerForm = document.querySelector('form[data-auth-form="register"]');
+        if (registerForm) {
+          registerForm.addEventListener("submit", (event) => {
+            const username = registerForm.querySelector('input[name="email"]').value.trim();
+            const password = registerForm.querySelector('input[name="password"]').value;
+            const confirm = registerForm.querySelector('input[name="confirm_password"]').value;
+            const emailOk = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(username);
+            const passwordOk =
+              password.length >= 8 &&
+              /[a-z]/.test(password) &&
+              /[A-Z]/.test(password) &&
+              /[0-9]/.test(password) &&
+              /[!@#$%^&*()\-\_=+\[\]{};:,.?/\\|]/.test(password);
+            if (!emailOk) {
+              event.preventDefault();
+              alert("Enter a valid email address.");
+              return;
+            }
+            if (!passwordOk) {
+              event.preventDefault();
+              alert("Password needs uppercase, lowercase, number, symbol, and 8+ chars.");
+              return;
+            }
+            if (password !== confirm) {
+              event.preventDefault();
+              alert("Passwords do not match.");
+            }
+          });
+        }
+        modal.addEventListener("click", function (event) {
+          if (event.target === modal) closeModal();
+        });
+        document.addEventListener("keydown", (event) => {
+          if (event.key === "Escape") closeModal();
+        });
+        setAuthMode(authModeFromQuery === "register" ? "register" : "login");
+        if (shouldOpenFromQuery) openModal();
+      })();
+    </script>
+    {% endif %}
+    <script>
+      (() => {
+        const flash = document.getElementById("flash-message");
+        if (!flash) return;
+        setTimeout(() => {
+          flash.classList.add("flash-hide");
+        }, 2500);
+        setTimeout(() => {
+          flash.remove();
+        }, 3400);
+      })();
+    </script>
+    <script>
+      (() => {
+        const cards = document.querySelectorAll(".post");
+        if (!cards.length || !("IntersectionObserver" in window)) {
+          cards.forEach((card) => card.classList.add("in-view"));
+          return;
+        }
+        const observer = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((entry) => {
+              if (entry.isIntersecting) {
+                entry.target.classList.add("in-view");
+                observer.unobserve(entry.target);
+              }
+            });
+          },
+          { threshold: 0.2 }
+        );
+        cards.forEach((card) => observer.observe(card));
+      })();
+    </script>
+  </body>
+</html>
