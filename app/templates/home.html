@@ -1,11 +1,128 @@
 {% extends "base.html" %}
 
 {% block content %}
-<section class="home-full">
-  <div class="home-full-inner">
-    <h2 class="home-title">Ink &amp; Signal</h2>
-    <p class="home-subtitle">A modern space for stories that matter.</p>
-    <a class="button home-read-btn" href="{{ url_for('blog.index') }}">Start Reading</a>
+<section class="home-grid">
+  <div class="panel home-intro">
+    <p class="eyebrow dark">editorial desk</p>
+    <h2>Read sharper work. Publish with more signal.</h2>
+    <p>
+      Ink &amp; Signal brings discovery, writing tools, conversation, and performance insight into one focused
+      publishing space.
+    </p>
+    <div class="home-intro-actions">
+      <a class="button" href="{{ url_for('blog.index') }}">Browse Articles</a>
+      {% if current_user %}
+      <a class="button button-soft" href="{{ url_for('blog.dashboard') }}">Open Dashboard</a>
+      {% else %}
+      <button type="button" class="button button-soft" id="open-login-home">Create Account</button>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="home-stats">
+    <div class="stat-item">
+      <h3>{{ stats.posts|compact_number }}</h3>
+      <p>Published posts</p>
+    </div>
+    <div class="stat-item">
+      <h3>{{ stats.views|compact_number }}</h3>
+      <p>Total reads</p>
+    </div>
+    <div class="stat-item">
+      <h3>{{ stats.comments|compact_number }}</h3>
+      <p>Reader notes</p>
+    </div>
   </div>
 </section>
+
+{% if featured_posts %}
+<section class="home-feature-grid">
+  <article class="post feature-post">
+    <img class="post-cover feature-cover" src="{{ featured_posts[0].cover_image }}" alt="" loading="lazy" />
+    <div class="post-topline">
+      <span class="pill">{{ featured_posts[0].category }}</span>
+      <span class="meta">{{ featured_posts[0].read_minutes }} min read</span>
+    </div>
+    <h2><a href="{{ url_for('blog.post_detail', post_id=featured_posts[0].id) }}">{{ featured_posts[0].title }}</a></h2>
+    <p class="meta">By {{ featured_posts[0].author or "Unknown" }} · {{ featured_posts[0].views|compact_number }} reads</p>
+    <p class="post-excerpt">{{ featured_posts[0].excerpt }}</p>
+    <div class="actions">
+      <a href="{{ url_for('blog.post_detail', post_id=featured_posts[0].id) }}">Read featured</a>
+    </div>
+  </article>
+
+  <aside class="panel side-stories">
+    <h3>Trending Now</h3>
+    {% for post in featured_posts[1:] %}
+    <article class="mini-story">
+      <span class="pill pill-muted">{{ post.category }}</span>
+      <h4><a href="{{ url_for('blog.post_detail', post_id=post.id) }}">{{ post.title }}</a></h4>
+      <p class="meta">{{ post.views|compact_number }} reads · {{ post.comment_count }} comments</p>
+    </article>
+    {% else %}
+    <p class="empty">More stories will appear as the publication grows.</p>
+    {% endfor %}
+  </aside>
+</section>
+{% endif %}
+
+{% if categories %}
+<section class="panel home-topics">
+  <div class="section-head">
+    <div>
+      <p class="eyebrow dark">topics</p>
+      <h2>Explore by category</h2>
+    </div>
+    <a href="{{ url_for('blog.index') }}">View all</a>
+  </div>
+  <div class="topic-row">
+    {% for item in categories %}
+    <a class="topic-chip" href="{{ url_for('blog.index', category=item.category) }}">
+      {{ item.category }} <span>{{ item.total }}</span>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="panel latest-panel">
+  <div class="section-head">
+    <div>
+      <p class="eyebrow dark">latest</p>
+      <h2>Fresh from the desk</h2>
+    </div>
+    <a href="{{ url_for('blog.index', sort='newest') }}">Open feed</a>
+  </div>
+  <div class="compact-list">
+    {% for post in recent_posts %}
+    <article>
+      <img src="{{ post.cover_image }}" alt="" loading="lazy" />
+      <div>
+        <h3><a href="{{ url_for('blog.post_detail', post_id=post.id) }}">{{ post.title }}</a></h3>
+        <p class="meta">{{ post.category }} · {{ post.read_minutes }} min read · {{ post.created_at|pretty_datetime }}</p>
+      </div>
+    </article>
+    {% else %}
+    <div class="empty-state">
+      <h3>No posts yet</h3>
+      <p>The first published story will appear here.</p>
+      {% if current_user %}
+      <a class="button" href="{{ url_for('blog.create_post') }}">Write the First Post</a>
+      {% else %}
+      <button type="button" class="button js-login-required">Start Writing</button>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<script>
+  (() => {
+    const homeButton = document.getElementById("open-login-home");
+    const modalButton = document.getElementById("open-login");
+    if (homeButton && modalButton) {
+      homeButton.addEventListener("click", () => modalButton.click());
+    }
+  })();
+</script>
 {% endblock %}

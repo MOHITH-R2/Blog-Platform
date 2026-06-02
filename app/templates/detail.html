@@ -1,29 +1,101 @@
 {% extends "base.html" %}
 
 {% block content %}
-<article class="post post-detail">
-  <div class="post-topline">
-    <span class="pill">Article</span>
-    <span class="meta">{{ ((post.body or '').split()|length // 220) + 1 }} min read</span>
-  </div>
-  <h2>{{ post.title }}</h2>
-  <p class="meta">By {{ post.author or "Unknown" }} on {{ post.created_at|pretty_datetime }}</p>
-  <div class="post-body markdown-body" id="article-body">{{ post.body }}</div>
-  <div class="actions">
-    <a href="{{ url_for('blog.index') }}">Back to feed</a>
-    {% if current_user and (not post.user_id or (post.user_id|string) == (current_user.id|string)) %}
-    <a href="{{ url_for('blog.edit_post', post_id=post.id) }}">Edit</a>
-    <form method="post" action="{{ url_for('blog.delete_post', post_id=post.id) }}">
-      <button type="submit" class="button-link">Delete</button>
-    </form>
-    {% elif not current_user %}
-    <a class="js-login-required" href="{{ url_for('blog.create_post') }}">Login to write</a>
-    {% endif %}
+<div class="read-progress" id="read-progress" aria-hidden="true"></div>
+
+<article class="article-layout">
+  <header class="article-hero">
+    <img class="article-cover" src="{{ post.cover_image }}" alt="" />
+    <div class="article-head">
+      <div class="post-topline">
+        <span class="pill">{{ post.category }}</span>
+        <span class="meta">{{ post.read_minutes }} min read</span>
+      </div>
+      <h2>{{ post.title }}</h2>
+      {% if post.subtitle %}
+      <p class="article-subtitle">{{ post.subtitle }}</p>
+      {% endif %}
+      <p class="meta">
+        By {{ post.author or "Unknown" }} · {{ post.created_at|pretty_datetime }} ·
+        {{ post.views|compact_number }} reads · {{ post.comment_count }} comments
+      </p>
+      <div class="actions">
+        <a href="{{ url_for('blog.index') }}">Back to feed</a>
+        <button type="button" class="button-link neutral" id="copy-link">Copy link</button>
+        {% if current_user and (not post.user_id or (post.user_id|string) == (current_user.id|string)) %}
+        <a href="{{ url_for('blog.edit_post_form', post_id=post.id) }}">Edit</a>
+        <form method="post" action="{{ url_for('blog.delete_post', post_id=post.id) }}">
+          <button type="submit" class="button-link">Delete</button>
+        </form>
+        {% elif not current_user %}
+        <a class="js-login-required" href="{{ url_for('blog.create_post') }}">Login to write</a>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  <div class="article-main">
+    <aside class="panel article-aside">
+      <p class="preview-label">Article Stats</p>
+      <div class="stat-list">
+        <span>{{ post.read_minutes }} min read</span>
+        <span>{{ post.views|compact_number }} reads</span>
+        <span>{{ post.comment_count }} comments</span>
+      </div>
+    </aside>
+
+    <div class="post post-detail">
+      <div class="post-body markdown-body" id="article-body">{{ post.body }}</div>
+    </div>
   </div>
 </article>
+
+<section class="panel comments-panel" id="comments">
+  <div class="section-head">
+    <div>
+      <p class="eyebrow dark">discussion</p>
+      <h2>{{ comments|length }} comment{% if comments|length != 1 %}s{% endif %}</h2>
+    </div>
+  </div>
+
+  {% if current_user %}
+  <form method="post" action="{{ url_for('blog.add_comment', post_id=post.id) }}" class="post-form comment-form">
+    <label for="comment-body">Add a comment</label>
+    <textarea id="comment-body" name="body" rows="4" maxlength="1000" placeholder="Add a thoughtful note..." required></textarea>
+    <button class="button" type="submit">Post Comment</button>
+  </form>
+  {% else %}
+  <div class="comment-login">
+    <p>Log in to join the discussion.</p>
+    <button type="button" class="button js-login-required">Login</button>
+  </div>
+  {% endif %}
+
+  <div class="comment-list">
+    {% for comment in comments %}
+    <article class="comment">
+      <div>
+        <strong>{{ comment.author_name }}</strong>
+        <p class="meta">{{ comment.created_at|pretty_datetime }}</p>
+      </div>
+      <p>{{ comment.body }}</p>
+      {% if current_user and ((comment.user_id|string) == (current_user.id|string) or (post.user_id|string) == (current_user.id|string)) %}
+      <form method="post" action="{{ url_for('blog.delete_comment', comment_id=comment.id) }}">
+        <button type="submit" class="button-link">Delete</button>
+      </form>
+      {% endif %}
+    </article>
+    {% else %}
+    <p class="empty">No comments yet.</p>
+    {% endfor %}
+  </div>
+</section>
+
 <script>
   (() => {
     const article = document.getElementById("article-body");
+    const progress = document.getElementById("read-progress");
+    const copyButton = document.getElementById("copy-link");
     if (!article) return;
     const raw = article.textContent || "";
 
@@ -56,7 +128,31 @@
       return text;
     }
 
+    function updateProgress() {
+      if (!progress) return;
+      const scrollTop = window.scrollY || document.documentElement.scrollTop;
+      const height = document.documentElement.scrollHeight - window.innerHeight;
+      const pct = height > 0 ? Math.min(100, Math.max(0, (scrollTop / height) * 100)) : 0;
+      progress.style.width = `${pct}%`;
+    }
+
     article.innerHTML = renderMarkdown(raw);
+    window.addEventListener("scroll", updateProgress, { passive: true });
+    updateProgress();
+
+    if (copyButton) {
+      copyButton.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(window.location.href);
+          copyButton.textContent = "Copied";
+          setTimeout(() => {
+            copyButton.textContent = "Copy link";
+          }, 1400);
+        } catch (e) {
+          copyButton.textContent = "Copy failed";
+        }
+      });
+    }
   })();
 </script>
 {% endblock %}

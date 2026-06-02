@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="dashboard-head panel">
+  <div>
+    <p class="eyebrow dark">writer dashboard</p>
+    <h2>Your publication desk</h2>
+    <p class="panel-sub">{{ current_user.email }}</p>
+  </div>
+  <a class="button" href="{{ url_for('blog.create_post') }}">Write Post</a>
+</section>
+
+<section class="dashboard-stats">
+  <div class="stat-item">
+    <h3>{{ stats.posts|compact_number }}</h3>
+    <p>Your posts</p>
+  </div>
+  <div class="stat-item">
+    <h3>{{ stats.views|compact_number }}</h3>
+    <p>Total reads</p>
+  </div>
+  <div class="stat-item">
+    <h3>{{ stats.comments|compact_number }}</h3>
+    <p>Comments</p>
+  </div>
+  <div class="stat-item">
+    <h3>{{ stats.avg_read }}</h3>
+    <p>Avg min read</p>
+  </div>
+</section>
+
+<section class="post-stream dashboard-list">
+  {% for post in posts %}
+  <article class="post post-stream-item dashboard-post">
+    <img class="post-cover dashboard-cover" src="{{ post.cover_image }}" alt="" loading="lazy" />
+    <div>
+      <div class="post-topline">
+        <span class="pill">{{ post.category }}</span>
+        <span class="meta">{{ post.created_at|pretty_datetime }}</span>
+      </div>
+      <h2><a href="{{ url_for('blog.post_detail', post_id=post.id) }}">{{ post.title }}</a></h2>
+      <p class="meta">{{ post.views|compact_number }} reads · {{ post.comment_count }} comments · {{ post.read_minutes }} min read</p>
+      <div class="actions">
+        <a href="{{ url_for('blog.post_detail', post_id=post.id) }}">View</a>
+        <a href="{{ url_for('blog.edit_post_form', post_id=post.id) }}">Edit</a>
+        <form method="post" action="{{ url_for('blog.delete_post', post_id=post.id) }}">
+          <button type="submit" class="button-link">Delete</button>
+        </form>
+      </div>
+    </div>
+  </article>
+  {% else %}
+  <div class="panel empty-state">
+    <h3>No posts yet</h3>
+    <p>Start with one strong idea and build from there.</p>
+    <a class="button" href="{{ url_for('blog.create_post') }}">Write Post</a>
+  </div>
+  {% endfor %}
+</section>
+{% endblock %}

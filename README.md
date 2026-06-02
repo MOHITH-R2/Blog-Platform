@@ -1,29 +1,25 @@
 # Ink & Signal
 
-A modern Flask blog platform with:
-
-- Separate welcome homepage (`/`)
-- Dedicated blog feed (`/blogs`)
-- Email-based authentication (register/login)
-- Author-only create/edit/delete permissions
-- Markdown-enabled writing and reading experience
-- PostgreSQL backend (works with Supabase Postgres URL)
+Ink & Signal is a polished multi-author blog built with FastAPI, SQLite, Jinja templates, and custom CSS. It includes a public homepage, searchable article feed, account-based publishing, author dashboards, comments, and basic SEO routes.
 
 ## Tech Stack
 
-- Python + Flask
-- PostgreSQL via `psycopg`
-- Jinja templates + custom CSS + vanilla JavaScript
+- Python + FastAPI
+- SQLite
+- Jinja templates
+- Vanilla JavaScript
+- Custom CSS
 
 ## Project Structure
 
-- `run.py`: app entrypoint
-- `app/__init__.py`: Flask app factory and app config
-- `app/routes.py`: routes, auth, post CRUD, sitemap/robots
-- `app/db.py`: DB connection and table/index initialization
+- `run.py`: local app entrypoint
+- `api/index.py`: Vercel serverless entrypoint
+- `app/__init__.py`: FastAPI app factory, middleware, routes, error handlers
+- `app/routes.py`: page routes, auth, post CRUD, comments, sitemap, robots
+- `app/db.py`: SQLite connection, schema creation, legacy migration
 - `app/templates/`: HTML templates
 - `app/static/style.css`: site styling
-- `.env.example`: environment variable template
+- `test_home.py`, `test_render.py`: smoke and template tests
 
 ## Setup
 
@@ -40,39 +36,50 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-3. Create `.env` (from `.env.example`) and set:
+3. Create `.env` from `.env.example` and set a strong secret:
 
 ```env
 SECRET_KEY=replace-with-random-secret
-POSTGRES_URL=postgres://user:password@host:6543/postgres?sslmode=require
+DATABASE_PATH=blog.db
+HOST=127.0.0.1
+PORT=5000
+OPEN_BROWSER=0
 ```
 
-4. Run:
+4. Run locally:
 
 ```powershell
 python run.py
 ```
 
-App runs at `http://127.0.0.1:5000`.
+The app runs at `http://127.0.0.1:5000`.
+
+## Tests
+
+Run the built-in smoke tests:
+
+```powershell
+python -m unittest
+```
+
+The tests use an ignored local `test_blog.db` file and remove it when complete.
 
 ## Main Routes
 
-- `/` - landing homepage
-- `/blogs` - blog feed
-- `/posts/<post_id>` - article detail
-- `/create` - create article (login required)
-- `/posts/<post_id>/edit` - edit article (owner only)
-- `/posts/<post_id>/delete` - delete article (owner only)
+- `/`: homepage
+- `/blogs`: searchable article feed
+- `/posts/{post_id}`: article detail
+- `/create`: create article, login required
+- `/posts/{post_id}/edit`: edit article, owner only
+- `/dashboard`: writer dashboard, login required
 - `/about`, `/contact`, `/sitemap.xml`, `/robots.txt`
-
-## Security Notes
-
-- Do not commit `.env` or `local_config.py`
-- Rotate any database/API credentials that were ever exposed
-- Use strong `SECRET_KEY` in production
 
 ## Deployment
 
-You can deploy on Vercel with the existing `vercel.json` and `api/index.py`.
-Set environment variables in deployment settings (`POSTGRES_URL`, `SECRET_KEY`).
+The existing `vercel.json` points all traffic to `api/index.py`. Set `SECRET_KEY` and `DATABASE_PATH` in the deployment environment. For persistent production data, use a durable database or mounted storage instead of ephemeral serverless filesystem storage.
 
+## Security Notes
+
+- Do not commit `.env` or `local_config.py`.
+- Use a strong `SECRET_KEY` outside local development.
+- Auth redirects only accept local paths.

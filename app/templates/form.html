@@ -4,8 +4,9 @@
 <section class="editor-layout">
   <div class="panel editor-panel">
     <div class="editor-head">
+      <p class="eyebrow dark">writer studio</p>
       <h2>{{ page_title }}</h2>
-      <p class="panel-sub">Write clearly, structure with short paragraphs, then publish.</p>
+      <p class="panel-sub">Shape the hook, choose a category, add a cover, and publish a clean long-form piece.</p>
     </div>
 
     <form method="post" class="post-form publish-form" id="publish-form">
@@ -21,6 +22,27 @@
       />
       <div class="field-meta">
         <span id="title-count">0 / 160</span>
+      </div>
+
+      <label for="subtitle">Subtitle</label>
+      <input
+        id="subtitle"
+        name="subtitle"
+        type="text"
+        maxlength="220"
+        value="{{ post.subtitle }}"
+        placeholder="A one-line promise for the reader..."
+      />
+
+      <div class="field-grid">
+        <label for="category">
+          <span>Category</span>
+          <input id="category" name="category" type="text" maxlength="40" value="{{ post.category or 'Essay' }}" />
+        </label>
+        <label for="cover-image">
+          <span>Cover image URL</span>
+          <input id="cover-image" name="cover_image" type="url" value="{{ post.cover_image }}" placeholder="https://..." />
+        </label>
       </div>
 
       <label for="body">Body</label>
@@ -46,7 +68,7 @@
       </div>
 
       <div class="publish-bar">
-        <a href="{{ url_for('blog.index') }}" class="button button-ghost">Cancel</a>
+        <a href="{{ url_for('blog.dashboard') }}" class="button button-soft">Cancel</a>
         <button type="submit" class="button">{{ submit_label }}</button>
       </div>
     </form>
@@ -54,7 +76,10 @@
 
   <aside class="panel preview-panel">
     <p class="preview-label">Live Preview</p>
+    <img id="preview-cover" class="preview-cover" alt="" />
+    <span class="pill" id="preview-category">Essay</span>
     <h3 id="preview-title">Your title will appear here</h3>
+    <p class="preview-subtitle" id="preview-subtitle"></p>
     <p class="meta" id="preview-meta">0 words - 0 min read</p>
     <div class="post-body markdown-body" id="preview-body">Start writing to see a preview.</div>
   </aside>
@@ -63,11 +88,17 @@
 <script>
   (() => {
     const titleInput = document.getElementById("title");
+    const subtitleInput = document.getElementById("subtitle");
+    const categoryInput = document.getElementById("category");
+    const coverInput = document.getElementById("cover-image");
     const bodyInput = document.getElementById("body");
     const titleCount = document.getElementById("title-count");
     const wordCount = document.getElementById("word-count");
     const readTime = document.getElementById("read-time");
     const previewTitle = document.getElementById("preview-title");
+    const previewSubtitle = document.getElementById("preview-subtitle");
+    const previewCategory = document.getElementById("preview-category");
+    const previewCover = document.getElementById("preview-cover");
     const previewMeta = document.getElementById("preview-meta");
     const previewBody = document.getElementById("preview-body");
     const form = document.getElementById("publish-form");
@@ -109,8 +140,7 @@
       const start = bodyInput.selectionStart;
       const end = bodyInput.selectionEnd;
       const selected = bodyInput.value.slice(start, end);
-      const replacement = `${before}${selected}${after}`;
-      bodyInput.setRangeText(replacement, start, end, "end");
+      bodyInput.setRangeText(`${before}${selected}${after}`, start, end, "end");
       bodyInput.focus();
       update();
     }
@@ -128,16 +158,24 @@
     }
 
     function saveDraft() {
-      const payload = {
-        title: titleInput.value,
-        body: bodyInput.value,
-        ts: Date.now(),
-      };
-      localStorage.setItem(draftKey, JSON.stringify(payload));
+      localStorage.setItem(
+        draftKey,
+        JSON.stringify({
+          title: titleInput.value,
+          subtitle: subtitleInput.value,
+          category: categoryInput.value,
+          cover_image: coverInput.value,
+          body: bodyInput.value,
+          ts: Date.now(),
+        })
+      );
     }
 
     function update() {
       const title = titleInput.value.trim();
+      const subtitle = subtitleInput.value.trim();
+      const category = categoryInput.value.trim() || "Essay";
+      const cover = coverInput.value.trim();
       const body = bodyInput.value.trim();
       const words = computeWords(body);
       const minutes = Math.max(1, Math.ceil(words / 220));
@@ -147,6 +185,9 @@
       readTime.textContent = `${words === 0 ? 0 : minutes} min read`;
       previewMeta.textContent = `${words} words - ${words === 0 ? 0 : minutes} min read`;
       previewTitle.textContent = title || "Your title will appear here";
+      previewSubtitle.textContent = subtitle;
+      previewCategory.textContent = category;
+      previewCover.src = cover || "https://images.unsplash.com/photo-1499750310107-5fef28a66643?auto=format&fit=crop&w=1200&q=80";
       previewBody.innerHTML = body ? renderMarkdown(body) : "Start writing to see a preview.";
       saveDraft();
     }
@@ -157,8 +198,10 @@
       if (titleInput.value.trim() || bodyInput.value.trim()) return;
       try {
         const parsed = JSON.parse(raw);
-        if (!parsed || (!parsed.title && !parsed.body)) return;
         titleInput.value = parsed.title || "";
+        subtitleInput.value = parsed.subtitle || "";
+        categoryInput.value = parsed.category || "Essay";
+        coverInput.value = parsed.cover_image || "";
         bodyInput.value = parsed.body || "";
       } catch (e) {
         return;
@@ -185,8 +228,9 @@
     }
 
     restoreDraftIfEmpty();
-    titleInput.addEventListener("input", update);
-    bodyInput.addEventListener("input", update);
+    [titleInput, subtitleInput, categoryInput, coverInput, bodyInput].forEach((input) => {
+      input.addEventListener("input", update);
+    });
     update();
   })();
 </script>

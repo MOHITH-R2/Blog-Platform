@@ -1,39 +1,95 @@
 {% extends "base.html" %}
 
 {% block content %}
-  <section class="tools-row tools-row-top">
-    <h2 class="stream-title">Latest Articles</h2>
-    <input id="post-search" class="search-input" type="search" placeholder="Search articles..." />
-  </section>
+<section class="feed-shell">
+  <form class="panel feed-controls" method="get" action="{{ url_for('blog.index') }}">
+    <div>
+      <p class="eyebrow dark">library</p>
+      <h2 class="stream-title">Articles</h2>
+      <p class="meta">{{ total_posts }} result{% if total_posts != 1 %}s{% endif %}{% if q %} for "{{ q }}"{% endif %}</p>
+    </div>
+    <label class="search-wrap" for="feed-search">
+      <span>Search</span>
+      <input id="feed-search" class="search-input" name="q" type="search" value="{{ q }}" placeholder="Search title, author, or body..." />
+    </label>
+    <label for="feed-category">
+      <span>Category</span>
+      <select id="feed-category" name="category">
+        <option value="">All categories</option>
+        {% for item in categories %}
+        <option value="{{ item.category }}" {% if item.category == category %}selected{% endif %}>{{ item.category }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label for="feed-sort">
+      <span>Sort</span>
+      <select id="feed-sort" name="sort">
+        <option value="newest" {% if sort == "newest" %}selected{% endif %}>Newest</option>
+        <option value="popular" {% if sort == "popular" %}selected{% endif %}>Most read</option>
+        <option value="discussed" {% if sort == "discussed" %}selected{% endif %}>Most discussed</option>
+        <option value="oldest" {% if sort == "oldest" %}selected{% endif %}>Oldest</option>
+      </select>
+    </label>
+    <button class="button" type="submit">Apply</button>
+  </form>
+
+  {% if categories %}
+  <div class="topic-row feed-topics">
+    <a class="topic-chip {% if not category %}active{% endif %}" href="{{ url_for('blog.index', q=q, sort=sort) }}">All</a>
+    {% for item in categories %}
+    <a class="topic-chip {% if item.category == category %}active{% endif %}" href="{{ url_for('blog.index', q=q, category=item.category, sort=sort) }}">
+      {{ item.category }} <span>{{ item.total }}</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+
   <section id="posts-grid" class="post-stream">
     {% for post in posts %}
-    <article class="post post-stream-item" data-title="{{ (post.title or '')|lower }}">
-      <div class="post-topline">
-        <span class="pill">Article</span>
-        <span class="meta">{{ ((post.body or '').split()|length // 220) + 1 }} min read</span>
-      </div>
-      <h2><a href="{{ url_for('blog.post_detail', post_id=post.id) }}">{{ post.title }}</a></h2>
-      <p class="meta">By {{ post.author or "Unknown" }} on {{ post.created_at|pretty_datetime }}</p>
-      <p class="post-excerpt">{{ post.body[:320] }}{% if post.body|length > 320 %}...{% endif %}</p>
-      <div class="actions">
-        <a href="{{ url_for('blog.post_detail', post_id=post.id) }}">Read full article</a>
-        {% if current_user and (not post.user_id or (post.user_id|string) == (current_user.id|string)) %}
-        <a href="{{ url_for('blog.edit_post', post_id=post.id) }}">Edit</a>
-        <form method="post" action="{{ url_for('blog.delete_post', post_id=post.id) }}">
-          <button type="submit" class="button-link">Delete</button>
-        </form>
-        {% elif not current_user %}
-        <a class="js-login-required" href="{{ url_for('blog.create_post') }}">Login to write</a>
+    <article class="post post-stream-item">
+      <a class="cover-link" href="{{ url_for('blog.post_detail', post_id=post.id) }}">
+        <img class="post-cover" src="{{ post.cover_image }}" alt="" loading="lazy" />
+      </a>
+      <div class="post-card-body">
+        <div class="post-topline">
+          <span class="pill">{{ post.category }}</span>
+          <span class="meta">{{ post.read_minutes }} min read</span>
+        </div>
+        <h2><a href="{{ url_for('blog.post_detail', post_id=post.id) }}">{{ post.title }}</a></h2>
+        {% if post.subtitle %}
+        <p class="post-subtitle">{{ post.subtitle }}</p>
         {% endif %}
+        <p class="meta">By {{ post.author or "Unknown" }} · {{ post.created_at|pretty_datetime }} · {{ post.views|compact_number }} reads · {{ post.comment_count }} comments</p>
+        <p class="post-excerpt">{{ post.excerpt }}</p>
+        <div class="actions">
+          <a href="{{ url_for('blog.post_detail', post_id=post.id) }}">Read article</a>
+          {% if current_user and (not post.user_id or (post.user_id|string) == (current_user.id|string)) %}
+          <a href="{{ url_for('blog.edit_post_form', post_id=post.id) }}">Edit</a>
+          <form method="post" action="{{ url_for('blog.delete_post', post_id=post.id) }}">
+            <button type="submit" class="button-link">Delete</button>
+          </form>
+          {% elif not current_user %}
+          <a class="js-login-required" href="{{ url_for('blog.create_post') }}">Login to write</a>
+          {% endif %}
+        </div>
       </div>
     </article>
     {% else %}
-    <p class="empty">No posts yet. Create your first one.</p>
+    <div class="panel empty-state">
+      <h3>No matching posts</h3>
+      <p>Try a broader search or start a new article.</p>
+      {% if current_user %}
+      <a class="button" href="{{ url_for('blog.create_post') }}">Write Post</a>
+      {% else %}
+      <button type="button" class="button js-login-required">Write Post</button>
+      {% endif %}
+    </div>
     {% endfor %}
   </section>
+
   <nav class="pagination" aria-label="Posts pagination">
     {% if has_prev %}
-    <a class="page-link" href="{{ url_for('blog.index', page=page-1) }}">Previous</a>
+    <a class="page-link" href="{{ url_for('blog.index', page=page-1, q=q, category=category, sort=sort) }}">Previous</a>
     {% else %}
     <span class="page-link page-link-disabled">Previous</span>
     {% endif %}
@@ -41,25 +97,10 @@
     <span class="page-status">Page {{ page }} of {{ total_pages }}</span>
 
     {% if has_next %}
-    <a class="page-link" href="{{ url_for('blog.index', page=page+1) }}">Next</a>
+    <a class="page-link" href="{{ url_for('blog.index', page=page+1, q=q, category=category, sort=sort) }}">Next</a>
     {% else %}
     <span class="page-link page-link-disabled">Next</span>
     {% endif %}
   </nav>
-
-  <script>
-    (() => {
-      const input = document.getElementById("post-search");
-      const posts = Array.from(document.querySelectorAll("#posts-grid .post-stream-item"));
-      if (!input || posts.length === 0) return;
-
-      input.addEventListener("input", () => {
-        const term = input.value.trim().toLowerCase();
-        posts.forEach((post) => {
-          const title = post.dataset.title || "";
-          post.style.display = !term || title.includes(term) ? "" : "none";
-        });
-      });
-    })();
-  </script>
+</section>
 {% endblock %}
